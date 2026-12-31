@@ -43,9 +43,6 @@ class AwesomeSearchChangeList(ChangeList):
         if request is not None:
             # get_search_results() attaches the bound FilterSet during setup.
             self.set_request_state(request)
-            # Preserve Django's unfiltered changelist count after AwesomeSearch
-            # applies request-scoped filtering.
-            self.full_result_count = self.model_admin.get_queryset(request).count()
 
     def set_request_state(self, request: HttpRequest) -> None:
         """Copy request state onto the ChangeList."""

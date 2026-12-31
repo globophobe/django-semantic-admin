@@ -1,15 +1,23 @@
+from unittest.mock import patch
+
 from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
+from django.forms import Form, SplitDateTimeField
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
+from semantic_forms.filters import (
+    SemanticAllValuesFilter,
+    SemanticMultipleAllValuesFilter,
+)
 from semantic_forms.widgets import SemanticCheckboxInput, SemanticDateTimeInput
 
 from semantic_admin import SemanticStackedInline, SemanticTabularInline
 from semantic_admin.auth.forms import SemanticAdminSitePasswordChangeForm
+from semantic_admin.tests.app.filters import EventFilter
 from semantic_admin.tests.app.models import Category, Event, EventNote
 from semantic_admin.utils import get_javascript_catalog_url
 from semantic_admin.widgets import SemanticChangelistCheckboxInput
@@ -270,6 +278,55 @@ class AdminMediaTests(TestCase):
         )
 
         self.assertContains(response, "semantic_forms/semanticDropdown.js")
+
+    def test_filter_param_discovery_skips_database_choices(self):
+        class SearchFilter(EventFilter):
+            title = SemanticAllValuesFilter(field_name="name")
+            groups = SemanticMultipleAllValuesFilter(field_name="category__name")
+
+        other = Category.objects.create(name="Workshop")
+        Event.objects.create(name="Welcome", category=other, when=timezone.now())
+        url = reverse("admin:semantic_admin_tests_event_changelist")
+        model_admin = django_admin.site._registry[Event]
+        with patch.object(model_admin, "filterset_class", SearchFilter):
+            params = {"title": "Launch Day", "groups": ["Conference", "", "Workshop"]}
+            request = self.request_factory.get(url, params)
+            request.GET = request.GET.copy()
+            with self.assertNumQueries(0):
+                model_admin.get_filterset_params(request)
+            response = self.client.get(url, params)
+
+        cl = response.context["cl"]
+        self.assertEqual(
+            cl.semantic_filterset_params["groups"], ["Conference", "Workshop"]
+        )
+        self.assertEqual(list(cl.result_list), [self.event])
+        self.assertContains(response, "Welcome")
+
+    def test_filter_param_discovery_respects_custom_form_fields(self):
+        class SearchForm(Form):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self.fields["when"] = SplitDateTimeField(required=False)
+
+        class SearchFilter(EventFilter):
+            class Meta(EventFilter.Meta):
+                form = SearchForm
+                fields = ("category", "when")
+
+        request = self.request_factory.get(
+            "/", {"when_0": "2026-12-01", "when_1": "14:00", "p": "2"}
+        )
+        request.GET = request.GET.copy()
+        model_admin = django_admin.site._registry[Event]
+        with patch.object(model_admin, "filterset_class", SearchFilter):
+            model_admin.get_filterset_params(request)
+
+        self.assertEqual(
+            request.semantic_filterset_params,
+            {"when_0": "2026-12-01", "when_1": "14:00"},
+        )
+        self.assertEqual(request.GET.dict(), {"p": "2"})
 
     def test_awesomesearch_filterset_uses_four_wide_slots(self):
         response = self.client.get(

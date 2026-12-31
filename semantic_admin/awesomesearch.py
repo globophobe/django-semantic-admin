@@ -30,6 +30,32 @@ PRESERVED_FILTERS = "semantic_preserved_filters"
 SHOW_SEARCH_FIELD = "semantic_show_search_field"
 
 
+def _parameter_form(filterset: "FilterSet") -> Form:
+    """Inspect GET field shapes without fetching choices for the unbound form."""
+    from django_filters import AllValuesFilter, AllValuesMultipleFilter, FilterSet
+
+    # A custom or already initialized form can change the declared fields.
+    if (
+        not isinstance(filterset, FilterSet)
+        or hasattr(filterset, "_form")
+        or filterset._meta.form is not Form
+        or type(filterset).get_form_class is not FilterSet.get_form_class
+        or type(filterset).form is not FilterSet.form
+    ):
+        return filterset.form
+
+    form = Form()
+    for name, item in filterset.filters.items():
+        if isinstance(item, (AllValuesFilter, AllValuesMultipleFilter)):
+            # Only the bound form needs the SELECT DISTINCT in item.field.
+            form.fields[name] = item.field_class(
+                label=item.label, **(item.extra | {"choices": ()})
+            )
+        else:
+            form.fields[name] = item.field
+    return form
+
+
 class AwesomeSearchChangeList(ChangeList):
     """Awesome search change list"""
 
@@ -378,7 +404,7 @@ class AwesomeSearchModelAdmin(admin.ModelAdmin):
                 filterset_params = filterset.get_initial()
             else:
                 filterset_params = {}
-            form = filterset.form
+            form = _parameter_form(filterset)
             for field in form.fields:
                 # Is it a RangeField, etc?
                 if hasattr(form.fields[field], "fields"):

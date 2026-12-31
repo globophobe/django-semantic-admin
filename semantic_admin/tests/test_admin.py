@@ -7,6 +7,7 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.forms import Form, SplitDateTimeField
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
+from django.test.html import parse_html
 from django.urls import reverse
 from django.utils import timezone
 from semantic_forms.filters import (
@@ -122,6 +123,20 @@ class AdminMediaTests(TestCase):
         formset = formset_class(instance=self.event)
 
         self.assertIn("semantic_forms/semanticCheckbox.js", formset.media._js)
+
+    def test_change_forms_and_empty_history_have_balanced_markup(self):
+        change = reverse(
+            "admin:semantic_admin_tests_event_change", args=[self.event.pk]
+        )
+        history = reverse(
+            "admin:semantic_admin_tests_event_history", args=[self.event.pk]
+        )
+
+        for url, params in ((change, {}), (change, {"_popup": "1"}), (history, {})):
+            with self.subTest(url=url, params=params):
+                response = self.client.get(url, params)
+                self.assertEqual(response.status_code, 200)
+                parse_html(response.content.decode())
 
     def test_change_form_uses_django_admin_jquery_once(self):
         response = self.client.get(

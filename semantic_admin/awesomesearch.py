@@ -31,7 +31,7 @@ SHOW_SEARCH_FIELD = "semantic_show_search_field"
 
 
 def _parameter_form(filterset: "FilterSet") -> Form:
-    """Inspect GET field shapes without fetching choices for the unbound form."""
+    """Inspect GET field shapes without fetching standard all-values choices."""
     from django_filters import AllValuesFilter, AllValuesMultipleFilter, FilterSet
 
     # A custom or already initialized form can change the declared fields.
@@ -44,10 +44,14 @@ def _parameter_form(filterset: "FilterSet") -> Form:
     ):
         return filterset.form
 
+    standard_fields = (AllValuesFilter.field, AllValuesMultipleFilter.field)
     form = Form()
     for name, item in filterset.filters.items():
-        if isinstance(item, (AllValuesFilter, AllValuesMultipleFilter)):
-            # Only the bound form needs the SELECT DISTINCT in item.field.
+        # An overridden field can change whether to read one or many GET values.
+        if (
+            isinstance(item, (AllValuesFilter, AllValuesMultipleFilter))
+            and type(item).field in standard_fields
+        ):
             form.fields[name] = item.field_class(
                 label=item.label, **(item.extra | {"choices": ()})
             )

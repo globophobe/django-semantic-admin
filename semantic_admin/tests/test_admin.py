@@ -4,7 +4,7 @@ from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
-from django.forms import Form, SplitDateTimeField
+from django.forms import Form, MultipleChoiceField, SplitDateTimeField
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
 from django.test.html import parse_html
@@ -317,6 +317,30 @@ class AdminMediaTests(TestCase):
         )
         self.assertEqual(list(cl.result_list), [self.event])
         self.assertContains(response, "Welcome")
+
+    def test_overridden_filter_field_preserves_multiple_selections(self):
+        class MultiSelectFilter(SemanticAllValuesFilter):
+            @property
+            def field(self):
+                return MultipleChoiceField(
+                    label=self.label, choices=super().field.choices, required=False
+                )
+
+        class SearchFilter(EventFilter):
+            titles = MultiSelectFilter(field_name="name", lookup_expr="in")
+
+        welcome = Event.objects.create(
+            name="Welcome", category=self.category, when=timezone.now()
+        )
+        Event.objects.create(
+            name="Closing", category=self.category, when=timezone.now()
+        )
+        url = reverse("admin:semantic_admin_tests_event_changelist")
+        model_admin = django_admin.site._registry[Event]
+        with patch.object(model_admin, "filterset_class", SearchFilter):
+            response = self.client.get(url, {"titles": [self.event.name, welcome.name]})
+
+        self.assertCountEqual(response.context["cl"].result_list, [self.event, welcome])
 
     def test_filter_param_discovery_respects_custom_form_fields(self):
         class SearchForm(Form):

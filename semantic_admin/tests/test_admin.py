@@ -7,9 +7,9 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.forms import Form, MultipleChoiceField, SplitDateTimeField
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
-from django.test.html import parse_html
 from django.urls import reverse
 from django.utils import timezone
+from lxml import etree
 from semantic_forms.filters import (
     SemanticAllValuesFilter,
     SemanticMultipleAllValuesFilter,
@@ -124,19 +124,33 @@ class AdminMediaTests(TestCase):
 
         self.assertIn("semantic_forms/semanticCheckbox.js", formset.media._js)
 
-    def test_change_forms_and_empty_history_have_balanced_markup(self):
-        change = reverse(
-            "admin:semantic_admin_tests_event_change", args=[self.event.pk]
-        )
-        history = reverse(
-            "admin:semantic_admin_tests_event_history", args=[self.event.pk]
-        )
+    def get_event_page(self, view, params=None):
+        url = reverse(f"admin:semantic_admin_tests_event_{view}", args=[self.event.pk])
+        response = self.client.get(url, params)
+        self.assertEqual(response.status_code, 200)
+        return etree.fromstring(response.content, etree.HTMLParser(recover=False))
 
-        for url, params in ((change, {}), (change, {"_popup": "1"}), (history, {})):
-            with self.subTest(url=url, params=params):
-                response = self.client.get(url, params)
-                self.assertEqual(response.status_code, 200)
-                parse_html(response.content.decode())
+    def test_change_form_contains_save_button_and_popup_state(self):
+        for popup in (False, True):
+            with self.subTest(popup=popup):
+                page = self.get_event_page("change", {"_popup": "1"} if popup else {})
+                form = page.find(".//form[@id='event_form']")
+                self.assertIsNotNone(form)
+                self.assertEqual(
+                    form.xpath(".//button[@type='submit' and @name='_save']/text()"),
+                    ["Save"],
+                )
+                self.assertEqual(
+                    form.xpath(".//input[@name='_popup']/@value"),
+                    ["1"] if popup else [],
+                )
+
+    def test_empty_history_message_appears_in_page_content(self):
+        page = self.get_event_page("history")
+        self.assertIn(
+            "doesn’t have a change history",
+            page.xpath("string(//*[@id='content-main']//p)"),
+        )
 
     def test_change_form_uses_django_admin_jquery_once(self):
         response = self.client.get(

@@ -44,7 +44,7 @@
 {% endif %}
 {% block usertools %}
     {% if has_permission %}
-        <div id="user-tools" class="item">
+        <div id="{{ menu_id_prefix }}user-tools" class="item">
             <div class="header">
                 {% block welcome-msg %}
                     {% trans 'Welcome,' %} <strong>{% firstof user.get_short_name user.get_username %}</strong>
@@ -64,7 +64,9 @@
                     {% if user.has_usable_password %}
                         <a class="item" href="{% url 'admin:password_change' %}">{% trans 'Change password' %}</a>
                     {% endif %}
-                    <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+                    <form id="{{ menu_id_prefix }}logout-form"
+                          method="post"
+                          action="{% url 'admin:logout' %}">
                         {% csrf_token %}
                         <button type="submit" class="logout-button item">{% translate 'Log out' %}</button>
                     </form>

@@ -56,6 +56,7 @@ dev = [
     "faker>=40.12.0",
     "gunicorn>=25.3.0",
     "invoke>=2.2.1",
+    "lxml>=6.2.1",
     "mkdocs>=1.6.1",
     "pillow>=13.0.0",
     "python-dotenv>=1.2.2",

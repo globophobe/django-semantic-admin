@@ -7,9 +7,9 @@ from django.contrib.auth.forms import PasswordChangeForm
 from django.forms import Form, MultipleChoiceField, SplitDateTimeField
 from django.template.loader import render_to_string
 from django.test import RequestFactory, TestCase
+from django.test.html import parse_html
 from django.urls import reverse
 from django.utils import timezone
-from lxml import etree
 from semantic_forms.filters import (
     SemanticAllValuesFilter,
     SemanticMultipleAllValuesFilter,
@@ -22,6 +22,17 @@ from semantic_admin.tests.app.filters import EventFilter
 from semantic_admin.tests.app.models import Category, Event, EventNote
 from semantic_admin.utils import get_javascript_catalog_url
 from semantic_admin.widgets import SemanticChangelistCheckboxInput
+
+
+def elements(node, tag=None, **attrs):
+    if isinstance(node, str):
+        return
+    if (tag is None or node.name == tag) and all(
+        attr in node.attributes for attr in attrs.items()
+    ):
+        yield node
+    for child in node.children:
+        yield from elements(child, tag, **attrs)
 
 
 class EventNoteInline(SemanticTabularInline):
@@ -128,29 +139,33 @@ class AdminMediaTests(TestCase):
         url = reverse(f"admin:semantic_admin_tests_event_{view}", args=[self.event.pk])
         response = self.client.get(url, params)
         self.assertEqual(response.status_code, 200)
-        return etree.fromstring(response.content, etree.HTMLParser(recover=False))
+        page = parse_html(response.content.decode())
+        ids = [
+            value
+            for node in elements(page)
+            for key, value in node.attributes
+            if key == "id"
+        ]
+        self.assertCountEqual(ids, set(ids))
+        return page
 
     def test_change_form_contains_save_button_and_popup_state(self):
         for popup in (False, True):
             with self.subTest(popup=popup):
                 page = self.get_event_page("change", {"_popup": "1"} if popup else {})
-                form = page.find(".//form[@id='event_form']")
-                self.assertIsNotNone(form)
+                (form,) = elements(page, "form", id="event_form")
+                (save,) = elements(form, "button", type="submit", name="_save")
+                self.assertEqual(save.children, ["Save"])
+                fields = elements(form, "input", name="_popup")
                 self.assertEqual(
-                    form.xpath(".//button[@type='submit' and @name='_save']/text()"),
-                    ["Save"],
-                )
-                self.assertEqual(
-                    form.xpath(".//input[@name='_popup']/@value"),
+                    [dict(field.attributes)["value"] for field in fields],
                     ["1"] if popup else [],
                 )
 
     def test_empty_history_message_appears_in_page_content(self):
         page = self.get_event_page("history")
-        self.assertIn(
-            "doesn’t have a change history",
-            page.xpath("string(//*[@id='content-main']//p)"),
-        )
+        (content,) = elements(page, "div", id="content-main")
+        self.assertIn("doesn’t have a change history", next(elements(content, "p")))
 
     def test_change_form_uses_django_admin_jquery_once(self):
         response = self.client.get(

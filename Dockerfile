@@ -14,8 +14,7 @@ COPY demo/templates /demo/templates
 COPY demo/db.sqlite3 /demo/db.sqlite3
 
 RUN pip install --no-cache-dir wheel
-RUN pip install $WHEEL
-RUN pip install --no-cache-dir -r /requirements.txt
+RUN pip install --no-cache-dir "$WHEEL" -r /requirements.txt
 RUN rm $WHEEL
 
 ENTRYPOINT ["gunicorn", "--chdir", "/demo", "--bind", "0.0.0.0:8080", "--threads", "2", "--timeout", "0", "--preload", "demo.wsgi:application"]

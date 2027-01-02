@@ -69,6 +69,9 @@ wheels = [
 name = "django"
 version = "5.2.20"
 source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version < '3.12'",
+]
 dependencies = [
     { name = "asgiref" },
     { name = "sqlparse" },
@@ -80,11 +83,29 @@ wheels = [
 ]
 
 [[package]]
+name = "django"
+version = "6.1.4"
+source = { registry = "https://pypi.org/simple" }
+resolution-markers = [
+    "python_full_version >= '3.12'",
+]
+dependencies = [
+    { name = "asgiref" },
+    { name = "sqlparse" },
+    { name = "tzdata", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/24/ee/343918ea09635e6971a2ade48e3d5faf44a2fc26d5b2afc83aa818b66ecd/django-6.1.4.tar.gz", hash = "sha256:15426d60693e8d1cdeb73cbbb776a2222a6953cf9e16de32e303bd9581e3cbef", size = 11335413, upload-time = "2026-12-02T12:54:18.173Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/fa/9d178231a76bcfbf70335e39dabdb7ab78ab31ed8b88592c2e984fc7f506/django-6.1.4-py3-none-any.whl", hash = "sha256:941282c664a01ab88c5d895c53ddcd30bb171df880a8f21cae526823ee6ce57b", size = 8440762, upload-time = "2026-12-02T12:54:11.868Z" },
+]
+
+[[package]]
 name = "django-debug-toolbar"
 version = "6.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "django" },
+    { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "sqlparse" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d8/ea/b62673424dd72d2dbf5adf4145281a421d5792f47380d9bc8e3b11e1a769/django_debug_toolbar-6.3.0.tar.gz", hash = "sha256:f830a86fe02e17f625a22cfbed24a5bd1500762e201ec959c50efb0f9327282b", size = 334079, upload-time = "2026-04-02T16:07:01.385Z" }
@@ -97,7 +118,8 @@ name = "django-filter"
 version = "25.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "django" },
+    { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/2c/e4/465d2699cd388c0005fb8d6ae6709f239917c6d8790ac35719676fffdcf3/django_filter-25.2.tar.gz", hash = "sha256:760e984a931f4468d096f5541787efb8998c61217b73006163bf2f9523fe8f23", size = 143818, upload-time = "2025-10-05T09:51:31.521Z" }
 wheels = [
@@ -109,20 +131,22 @@ name = "django-semantic-admin"
 version = "0.7.1"
 source = { editable = "." }
 dependencies = [
-    { name = "django" },
+    { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "django-semantic-forms" },
 ]
 
 [package.dev-dependencies]
 deploy = [
-    { name = "certifi" },
-    { name = "django-filter" },
-    { name = "django-taggit" },
-    { name = "gunicorn" },
-    { name = "pillow" },
-    { name = "python-dotenv" },
-    { name = "sentry-sdk" },
-    { name = "whitenoise" },
+    { name = "certifi", marker = "python_full_version >= '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "django-filter", marker = "python_full_version >= '3.12'" },
+    { name = "django-taggit", marker = "python_full_version >= '3.12'" },
+    { name = "gunicorn", marker = "python_full_version >= '3.12'" },
+    { name = "pillow", marker = "python_full_version >= '3.12'" },
+    { name = "python-dotenv", marker = "python_full_version >= '3.12'" },
+    { name = "sentry-sdk", marker = "python_full_version >= '3.12'" },
+    { name = "whitenoise", marker = "python_full_version >= '3.12'" },
 ]
 dev = [
     { name = "certifi" },
@@ -143,6 +167,9 @@ dev = [
     { name = "whitenoise" },
 ]
 
+[package.group-requires-python]
+deploy = ">=3.12"
+
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=5.2.18" },
@@ -151,14 +178,15 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 deploy = [
-    { name = "certifi", specifier = ">=2026.10.19" },
-    { name = "django-filter", specifier = ">=25.2" },
-    { name = "django-taggit", specifier = ">=6.1.0" },
-    { name = "gunicorn", specifier = ">=25.3.0" },
-    { name = "pillow", specifier = ">=13.0.0" },
-    { name = "python-dotenv", specifier = ">=1.2.2" },
-    { name = "sentry-sdk", specifier = ">=2.57.0" },
-    { name = "whitenoise", specifier = ">=6.12.0" },
+    { name = "certifi", marker = "python_full_version >= '3.12'", specifier = ">=2026.10.19" },
+    { name = "django", marker = "python_full_version >= '3.12'", specifier = "==6.1.4" },
+    { name = "django-filter", marker = "python_full_version >= '3.12'", specifier = ">=25.2" },
+    { name = "django-taggit", marker = "python_full_version >= '3.12'", specifier = ">=6.1.0" },
+    { name = "gunicorn", marker = "python_full_version >= '3.12'", specifier = ">=25.3.0" },
+    { name = "pillow", marker = "python_full_version >= '3.12'", specifier = ">=13.0.0" },
+    { name = "python-dotenv", marker = "python_full_version >= '3.12'", specifier = ">=1.2.2" },
+    { name = "sentry-sdk", marker = "python_full_version >= '3.12'", specifier = ">=2.57.0" },
+    { name = "whitenoise", marker = "python_full_version >= '3.12'", specifier = ">=6.12.0" },
 ]
 dev = [
     { name = "certifi", specifier = ">=2026.10.19" },
@@ -184,7 +212,8 @@ name = "django-semantic-forms"
 version = "0.1.14"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "django" },
+    { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/21/75/4d47a1a747b7070fb830e7471fb25f281fec5fe5e3c26f73625ce504eee8/django_semantic_forms-0.1.14.tar.gz", hash = "sha256:1fc83b967d9ff8d5534e7fe772c3e1cbbc8bc2ee7bf6d72392a82204c4a96ab0", size = 52940, upload-time = "2026-05-31T11:50:44.6Z" }
 wheels = [
@@ -196,7 +225,8 @@ name = "django-taggit"
 version = "6.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "django" },
+    { name = "django", version = "5.2.20", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "django", version = "6.1.4", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/34/a6/f1beaf8f552fe90c153cc039316ebab942c23dfbc88588dde081fefca816/django_taggit-6.1.0.tar.gz", hash = "sha256:c4d1199e6df34125dd36db5eb0efe545b254dec3980ce5dd80e6bab3e78757c3", size = 38151, upload-time = "2024-09-29T08:07:39.477Z" }
 wheels = [

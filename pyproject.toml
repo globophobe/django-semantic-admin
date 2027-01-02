@@ -37,6 +37,7 @@ packages = ["semantic_admin"]
 [dependency-groups]
 deploy = [
     "certifi>=2026.10.19",
+    "django==6.1.4",
     "django-filter>=25.2",
     "django-taggit>=6.1.0",
     "gunicorn>=25.3.0",
@@ -67,6 +68,9 @@ dev = [
 [tool.uv]
 exclude-newer = "P7D"
 exclude-newer-package = { django-semantic-forms = false }
+
+[tool.uv.dependency-groups]
+deploy = { requires-python = ">=3.12" }
 
 [tool.ruff]
 exclude = ["migrations"]

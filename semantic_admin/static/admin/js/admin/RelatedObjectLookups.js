@@ -127,18 +127,25 @@
   }
   // END CUSTOMIZATION
 
-  function dismissAddRelatedObjectPopup(win, newId, newRepr) {
+  function dismissAddRelatedObjectPopup(win, newId, newRepr, optgroup) {
     var name = windowname_to_id(win.name);
     var elem = document.getElementById(name);
     if (elem) {
       var elemName = elem.nodeName.toUpperCase();
       if (elemName === "SELECT") {
-        elem.options[elem.options.length] = new Option(
-          newRepr,
-          newId,
-          true,
-          true
-        );
+        var parent = elem;
+        if (optgroup) {
+          var group = Array.from(elem.getElementsByTagName("optgroup")).find(
+            (item) => item.label === optgroup
+          );
+          if (!group) {
+            group = document.createElement("optgroup");
+            group.label = optgroup;
+            elem.appendChild(group);
+          }
+          parent = group;
+        }
+        parent.appendChild(new Option(newRepr, newId, true, true));
         updateRelatedSelectsOptions(elem, win, null, newRepr, newId);
       } else if (elemName === "INPUT") {
         if (
@@ -155,8 +162,13 @@
     } else {
       var toId = name + "_to";
       var toElem = document.getElementById(toId);
-      var o = new Option(newRepr, newId);
-      SelectBox.add_to_cache(toId, o);
+      var option = new Option(newRepr, newId);
+      option.group = optgroup;
+      SelectBox.add_to_cache(toId, option);
+      // Django 6.1 renders consecutive options with the same group together.
+      if (SelectBox.cache[toId].some((item) => item.group)) {
+        SelectBox.sort(toId);
+      }
       SelectBox.redisplay(toId);
       if (toElem && toElem.nodeName.toUpperCase() === "SELECT") {
         var skipIds = [name + "_from"];

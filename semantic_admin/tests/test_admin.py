@@ -1,7 +1,9 @@
 from datetime import date
+from unittest import skipUnless
 from unittest.mock import patch
 
 from demo_app.models import Person, Picture
+from django import VERSION
 from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
@@ -212,6 +214,17 @@ class AdminMediaTests(TestCase):
                     [dict(field.attributes)["value"] for field in fields],
                     ["1"] if popup else [],
                 )
+
+    @skipUnless(VERSION >= (6, 1), "Django 6.1 added popup option groups")
+    def test_related_popup_keeps_the_source_model_for_grouped_options(self):
+        page = self.get_event_page("change")
+        (add,) = elements(page, "a", id="add_id_category")
+        popup = self.client.get(dict(add.attributes)["href"])
+        (form,) = elements(
+            parse_html(popup.content.decode()), "form", id="category_form"
+        )
+        (source,) = elements(form, "input", name="_source_model", type="hidden")
+        self.assertEqual(dict(source.attributes)["value"], Event._meta.label_lower)
 
     def test_empty_history_message_appears_in_page_content(self):
         page = self.get_event_page("history")

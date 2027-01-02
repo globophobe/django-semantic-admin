@@ -1,5 +1,7 @@
+from datetime import date
 from unittest.mock import patch
 
+from demo_app.models import Person, Picture
 from django.contrib import admin as django_admin
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
@@ -115,13 +117,54 @@ class AdminMediaTests(TestCase):
         self.assertIn('<li class="item">This field is required.</li>', content)
         self.assertNotIn("errorlist", content)
 
-    def test_person_form_uses_semantic_autocomplete_for_friends_and_inline_pictures(self):
+    def test_person_form_uses_semantic_autocomplete_for_friends_and_inline_pictures(
+        self,
+    ):
         response = self.client.get(reverse("admin:demo_app_person_add"))
 
         self.assertContains(response, 'data-field-name="friends"')
         self.assertContains(response, 'data-field-name="picture"')
         self.assertContains(response, "semantic_admin/semanticWidgets.js", count=1)
         self.assertNotContains(response, "admin/js/autocomplete.js")
+
+    def autocomplete_request(self, field):
+        response = self.client.get(reverse("admin:demo_app_person_add"))
+        page = parse_html(response.content.decode())
+        (select,) = elements(page, "select", **{"data-field-name": field})
+        attrs = dict(select.attributes)
+        return attrs["data-ajax--url"], {
+            "app_label": attrs["data-app-label"],
+            "model_name": attrs["data-model-name"],
+            "field_name": attrs["data-field-name"],
+        }
+
+    def test_picture_inline_autocomplete_returns_html_and_preserves_view_checks(self):
+        person = Person.objects.create(name="Alex", birthday=date(1990, 1, 1))
+        picture = Picture.objects.create(person=person, date_and_time=timezone.now())
+        picture.tags.add("Canyon")
+        url, params = self.autocomplete_request("picture")
+        params["term"] = "Canyon"
+        with patch.object(Picture, "url", "/media/canyon.jpg"):
+            response = self.client.get(url, params).json()
+        (result,) = response["results"]
+        self.assertEqual(result["id"], str(picture.pk))
+        self.assertEqual(result["text"], "Canyon")
+        self.assertIn('src="/media/canyon.jpg"', result["name"])
+        self.assertEqual(response["pagination"], {"more": False})
+
+        with patch.object(Picture, "semantic_autocomplete", "River <Canyon>"):
+            (plain,) = self.client.get(url, params).json()["results"]
+        self.assertEqual(plain["name"], "River &lt;Canyon&gt;")
+
+        picture_admin = django_admin.site.get_model_admin(Picture)
+        with patch.object(picture_admin, "has_view_permission", return_value=False):
+            self.assertEqual(self.client.get(url, params).status_code, 403)
+
+    def test_plain_autocomplete_keeps_site_endpoint_and_cannot_use_picture_url(self):
+        url, params = self.autocomplete_request("friends")
+        self.assertEqual(url, reverse("admin:autocomplete"))
+        preview_url, _ = self.autocomplete_request("picture")
+        self.assertEqual(self.client.get(preview_url, params).status_code, 403)
 
     def test_inline_delete_field_includes_semantic_checkbox_media(self):
         request = self.request_factory.get("/")

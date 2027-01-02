@@ -115,6 +115,14 @@ class AdminMediaTests(TestCase):
         self.assertIn('<li class="item">This field is required.</li>', content)
         self.assertNotIn("errorlist", content)
 
+    def test_person_form_uses_semantic_autocomplete_for_friends_and_inline_pictures(self):
+        response = self.client.get(reverse("admin:demo_app_person_add"))
+
+        self.assertContains(response, 'data-field-name="friends"')
+        self.assertContains(response, 'data-field-name="picture"')
+        self.assertContains(response, "semantic_admin/semanticWidgets.js", count=1)
+        self.assertNotContains(response, "admin/js/autocomplete.js")
+
     def test_inline_delete_field_includes_semantic_checkbox_media(self):
         request = self.request_factory.get("/")
         request.user = self.user

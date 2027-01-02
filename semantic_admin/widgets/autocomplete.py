@@ -3,18 +3,14 @@ from django.contrib.admin.widgets import AutocompleteMixin
 
 
 class SemanticAutocompleteMixin(AutocompleteMixin):
-    """
-    Select widget mixin that loads options from SemanticAutocompleteJsonView
-    via AJAX. Renders the necessary data attributes for Semantic UI Dropdowns
-    and adds the static form media.
-    """
+    """Render data attributes for Semantic UI's remote dropdowns."""
 
     template_name = "semantic_forms/forms/widgets/chooser.html"
 
     @property
-    def media(self) -> None:
-        """Media."""
-        # Does not use django autocomplete media.
+    def media(self) -> forms.Media:
+        """The admin base template already loads semanticWidgets.js."""
+        return forms.Media()
 
 
 class SemanticAutocompleteSelect(  # type: ignore

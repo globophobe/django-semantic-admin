@@ -60,7 +60,7 @@ Otherwise, a second computer menu is visible when the screen is more than 1145px
             <!-- Menu 1 -->
             <div id="offscreen-menu"
                  class="ui vertical inverted sidebar menu left noprint">
-                {% include "admin/menu.html" %}
+                {% include "admin/menu.html" with menu_id_prefix="offscreen-" %}
             </div>
             <!-- END Menu 1 -->
             {% comment %}
@@ -84,7 +84,7 @@ launches the offscreen menu.
                 <div class="full height">
                     <div class="computer-menu full height noprint">
                         <div class="ui vertical inverted menu full height">
-                            {% include "admin/menu.html" %}
+                            {% include "admin/menu.html" with menu_id_prefix="" %}
                         </div>
                     </div>
                 {% endif %}
@@ -134,17 +134,16 @@ launches the offscreen menu.
                             {% block content %}{{ content }}{% endblock %}
                             {% block sidebar %}{% endblock %}
                         </div>
-                    </div>
-                    <!-- END Content -->
+                        <!-- END Content -->
+                        {% if not is_popup %}</div>{% endif %}
                 </div>
                 {% block footer %}<div id="footer"></div>{% endblock %}
                 <!-- END Container -->
+                {% if not is_popup %}
+                </div>
             </div>
-            {% if not is_popup %}
-            </div>
-        </div>
-        <!-- END Offscreen menu and content -->
-        <script {% semantic_csp_nonce_attr %} type="text/javascript">
+            <!-- END Offscreen menu and content -->
+            <script {% semantic_csp_nonce_attr %} type="text/javascript">
 (function($) {
   if (!$) {
     return;
@@ -156,9 +155,9 @@ launches the offscreen menu.
     .sidebar('setting', 'transition', 'overlay');
   });
 })(window.django && window.django.jQuery ? window.django.jQuery : window.jQuery || window.$);
-        </script>
-    {% endif %}
-    <script {% semantic_csp_nonce_attr %} type="text/javascript">
+            </script>
+        {% endif %}
+        <script {% semantic_csp_nonce_attr %} type="text/javascript">
 (function($) {
   if (!$) {
     return;
@@ -168,8 +167,8 @@ launches the offscreen menu.
   $('.ui.accordion').accordion({ duration: 250 });
   });
 })(window.django && window.django.jQuery ? window.django.jQuery : window.jQuery || window.$);
-    </script>
-    {% block extrascript %}
-    {% endblock %}
-</body>
+        </script>
+        {% block extrascript %}
+        {% endblock %}
+    </body>
 </html>

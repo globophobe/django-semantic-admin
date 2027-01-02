@@ -30,6 +30,36 @@ PRESERVED_FILTERS = "semantic_preserved_filters"
 SHOW_SEARCH_FIELD = "semantic_show_search_field"
 
 
+def _parameter_form(filterset: "FilterSet") -> Form:
+    """Inspect GET field shapes without fetching standard all-values choices."""
+    from django_filters import AllValuesFilter, AllValuesMultipleFilter, FilterSet
+
+    # A custom or already initialized form can change the declared fields.
+    if (
+        not isinstance(filterset, FilterSet)
+        or hasattr(filterset, "_form")
+        or filterset._meta.form is not Form
+        or type(filterset).get_form_class is not FilterSet.get_form_class
+        or type(filterset).form is not FilterSet.form
+    ):
+        return filterset.form
+
+    standard_fields = (AllValuesFilter.field, AllValuesMultipleFilter.field)
+    form = Form()
+    for name, item in filterset.filters.items():
+        # An overridden field can change whether to read one or many GET values.
+        if (
+            isinstance(item, (AllValuesFilter, AllValuesMultipleFilter))
+            and type(item).field in standard_fields
+        ):
+            form.fields[name] = item.field_class(
+                label=item.label, **(item.extra | {"choices": ()})
+            )
+        else:
+            form.fields[name] = item.field
+    return form
+
+
 class AwesomeSearchChangeList(ChangeList):
     """Awesome search change list"""
 
@@ -43,9 +73,6 @@ class AwesomeSearchChangeList(ChangeList):
         if request is not None:
             # get_search_results() attaches the bound FilterSet during setup.
             self.set_request_state(request)
-            # Preserve Django's unfiltered changelist count after AwesomeSearch
-            # applies request-scoped filtering.
-            self.full_result_count = self.model_admin.get_queryset(request).count()
 
     def set_request_state(self, request: HttpRequest) -> None:
         """Copy request state onto the ChangeList."""
@@ -381,7 +408,7 @@ class AwesomeSearchModelAdmin(admin.ModelAdmin):
                 filterset_params = filterset.get_initial()
             else:
                 filterset_params = {}
-            form = filterset.form
+            form = _parameter_form(filterset)
             for field in form.fields:
                 # Is it a RangeField, etc?
                 if hasattr(form.fields[field], "fields"):

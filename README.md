@@ -115,13 +115,19 @@ class DemoAdmin(SemanticModelAdmin):
 
 <img src="https://raw.githubusercontent.com/globophobe/django-semantic-admin/master/docs/screenshots/html5-autocomplete.png" width="670" alt="html5-autocomplete" />
 
-To enable this awesome feature, add the `semantic_autocomplete` property to your Django model:
+Register the related model with `SemanticModelAdmin` and build its preview with `format_html()`.
 
 ```python
+from django.db import models
+from django.utils.html import format_html
+
+
 class DemoModel(models.Model):
+    image = models.ImageField()
+
     @property
     def semantic_autocomplete(self):
-        return self.get_img()
+        return format_html('<img src="{}" alt=""> {}', self.image.url, self)
 ```
 
 Contributing

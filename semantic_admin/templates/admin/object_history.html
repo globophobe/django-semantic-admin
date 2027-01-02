@@ -42,12 +42,12 @@
                             {% endfor %}
                         </tbody>
                     </table>
-                {% else %}
-                    <p style="margin-left: 1rem;">
-                        {% trans 'This object doesn’t have a change history. It probably wasn’t added via this admin site.' %}
-                    </p>
-                {% endif %}
-            </div>
+                </div>
+            {% else %}
+                <p style="margin-left: 1rem;">
+                    {% trans 'This object doesn’t have a change history. It probably wasn’t added via this admin site.' %}
+                </p>
+            {% endif %}
         </div>
     </div>
 {% endblock %}

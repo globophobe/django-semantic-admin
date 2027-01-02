@@ -89,8 +89,37 @@
     }
   }
 
-  // BEGIN CUSTOMIZATION - Django 6.0 cross-select sync
-  function updateRelatedSelectsOptions(currentSelect, win, objId, newRepr, newId, skipIds) {
+  // BEGIN CUSTOMIZATION - cross-select sync
+  function addRelatedOption(select, choice, selected = false) {
+    if (window.SelectBox !== undefined && SelectBox.cache[select.id]) {
+      // Redisplay replaces all options, so preserve the highlighted choices.
+      var highlighted = $(select).val();
+      SelectBox.add_to_cache(select.id, choice);
+      // Django 6.1 renders consecutive options with the same group together.
+      if (SelectBox.cache[select.id].some((item) => item.group)) {
+        SelectBox.sort(select.id);
+      }
+      SelectBox.redisplay(select.id);
+      $(select).val(highlighted);
+      return;
+    }
+
+    var parent = select;
+    if (choice.group) {
+      var group = Array.from(select.getElementsByTagName("optgroup")).find(
+        (item) => item.label === choice.group
+      );
+      if (!group) {
+        group = document.createElement("optgroup");
+        group.label = choice.group;
+        select.appendChild(group);
+      }
+      parent = group;
+    }
+    parent.appendChild(new Option(choice.text, choice.value, selected, selected));
+  }
+
+  function updateRelatedSelectsOptions(currentSelect, win, objId, choice, skipId) {
     // After adding or editing a related object in a popup, sync that
     // option across other related selects for the same model on the page.
     var path = win.location.pathname;
@@ -104,42 +133,31 @@
     );
 
     selectsRelated.forEach(function(select) {
-      if (currentSelect === select || (skipIds && skipIds.indexOf(select.id) !== -1)) {
+      if (currentSelect === select || select.id === skipId) {
         return;
       }
 
-      var option = select.querySelector('option[value="' + objId + '"]');
-
+      var option = objId && select.querySelector('option[value="' + objId + '"]');
       if (!option) {
-        option = new Option(newRepr, newId);
-        select.options.add(option);
-        // Update SelectBox cache for related fields.
-        if (window.SelectBox !== undefined && SelectBox.cache[select.id]) {
-          SelectBox.add_to_cache(select.id, option);
-          SelectBox.redisplay(select.id);
-        }
+        addRelatedOption(select, choice);
         return;
       }
 
-      option.textContent = newRepr;
-      option.value = newId;
+      option.textContent = choice.text;
+      option.value = choice.value;
     });
   }
   // END CUSTOMIZATION
 
-  function dismissAddRelatedObjectPopup(win, newId, newRepr) {
+  function dismissAddRelatedObjectPopup(win, newId, newRepr, optgroup) {
+    var choice = {value: newId, text: newRepr, group: optgroup};
     var name = windowname_to_id(win.name);
     var elem = document.getElementById(name);
     if (elem) {
       var elemName = elem.nodeName.toUpperCase();
       if (elemName === "SELECT") {
-        elem.options[elem.options.length] = new Option(
-          newRepr,
-          newId,
-          true,
-          true
-        );
-        updateRelatedSelectsOptions(elem, win, null, newRepr, newId);
+        addRelatedOption(elem, choice, true);
+        updateRelatedSelectsOptions(elem, win, null, choice);
       } else if (elemName === "INPUT") {
         if (
           elem.className.indexOf("vManyToManyRawIdAdminField") !== -1 &&
@@ -153,14 +171,10 @@
       // Trigger a change event to update related links if required.
       $(elem).trigger("change");
     } else {
-      var toId = name + "_to";
-      var toElem = document.getElementById(toId);
-      var o = new Option(newRepr, newId);
-      SelectBox.add_to_cache(toId, o);
-      SelectBox.redisplay(toId);
+      var toElem = document.getElementById(name + "_to");
       if (toElem && toElem.nodeName.toUpperCase() === "SELECT") {
-        var skipIds = [name + "_from"];
-        updateRelatedSelectsOptions(toElem, win, null, newRepr, newId, skipIds);
+        addRelatedOption(toElem, choice);
+        updateRelatedSelectsOptions(toElem, win, null, choice, name + "_from");
       }
     }
     win.close();
@@ -176,7 +190,7 @@
         this.value = newId;
       }
     });
-    updateRelatedSelectsOptions(selects[0], win, objId, newRepr, newId);
+    updateRelatedSelectsOptions(selects[0], win, objId, {value: newId, text: newRepr});
     win.close();
   }
 

@@ -1,3 +1,5 @@
+from urllib.parse import unquote, urlsplit
+
 from django import template
 from django.conf import settings
 from django.contrib import admin
@@ -5,6 +7,26 @@ from django.contrib.admin import AdminSite
 from django.urls import resolve, reverse
 
 register = template.Library()
+
+
+def _app_for_path(apps, path):
+    """A custom admin site can group models under a different app label."""
+    match = None
+    longest = 0
+    for app in apps:
+        for model in app["models"]:
+            if not (url := model.get("admin_url")):
+                continue
+            parts = urlsplit(str(url))
+            if parts.scheme or parts.netloc:
+                continue
+            prefix = unquote(parts.path).rstrip("/")
+            if len(prefix) > longest and (
+                path == prefix or path.startswith(prefix + "/")
+            ):
+                match = app["app_label"]
+                longest = len(prefix)
+    return match
 
 
 def _set_active_app(apps, current_app):
@@ -17,7 +39,7 @@ def _set_active_app(apps, current_app):
     return apps
 
 
-def get_semantic_app_list(app_list, current_app):
+def get_semantic_app_list(app_list, current_app, path=None):
     semantic_app_list = getattr(settings, "SEMANTIC_APP_LIST", None)
     if semantic_app_list:
         apps = []
@@ -42,9 +64,10 @@ def get_semantic_app_list(app_list, current_app):
                                         models.append(model)
                         app["models"] = models
                     apps.append(app)
-        return _set_active_app(apps, current_app)
-    else:
-        return _set_active_app(app_list, current_app)
+        app_list = apps
+    if path:
+        current_app = _app_for_path(app_list, path) or current_app
+    return _set_active_app(app_list, current_app)
 
 
 def get_app_label(resolver_match):
@@ -52,7 +75,7 @@ def get_app_label(resolver_match):
         return resolver_match.kwargs.get("app_label")
     else:
         # Reconstruct from url_name.
-        url_name = resolver_match.url_name
+        url_name = resolver_match.url_name or ""
         # Exclude model and action.
         parts = url_name.split("_")[:-2]
         # Return parts.
@@ -67,7 +90,7 @@ def get_app_list(context):
     current_app = get_app_label(resolver_match)
     admin_site = get_admin_site(admin_name)
     app_list = admin_site.get_app_list(request)
-    return get_semantic_app_list(app_list, current_app)
+    return get_semantic_app_list(app_list, current_app, request.path)
 
 
 def get_admin_site(current_app):

@@ -16,7 +16,8 @@ from django.forms.models import (
     modelform_factory,
     modelformset_factory,
 )
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest
+from django.urls import path
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from semantic_forms.fields import SemanticModelMultipleChoiceField
@@ -293,9 +294,27 @@ class SemanticModelAdmin(SemanticBaseModelAdmin, AwesomeSearchModelAdmin):
         </div>
         """)  # type: ignore
 
-    def autocomplete_view(self, request: HttpRequest) -> HttpResponse:
-        """Autocomplete view"""
-        return SemanticAutocompleteJsonView.as_view(model_admin=self)(request)
+    @property
+    def semantic_autocomplete_url_name(self) -> str | None:
+        if hasattr(self.model, "semantic_autocomplete"):
+            return f"{self.opts.app_label}_{self.opts.model_name}_semantic_autocomplete"
+        return None
+
+    def get_urls(self):
+        urls = super().get_urls()
+        if name := self.semantic_autocomplete_url_name:
+            view = SemanticAutocompleteJsonView.as_view(
+                admin_site=self.admin_site, model=self.model
+            )
+            urls.insert(
+                0,
+                path(
+                    "semantic-autocomplete/",
+                    self.admin_site.admin_view(view),
+                    name=name,
+                ),
+            )
+        return urls
 
 
 class SemanticBaseInlineAdmin(SemanticBaseModelAdmin):

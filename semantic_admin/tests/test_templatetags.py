@@ -1,7 +1,14 @@
-from django.test import SimpleTestCase, override_settings
+from unittest.mock import patch
+
+from django.contrib import admin
+from django.test import RequestFactory, SimpleTestCase, override_settings
+from django.urls import reverse
 from django.utils.safestring import mark_safe
 
-from semantic_admin.templatetags.semantic_app_list import get_semantic_app_list
+from semantic_admin.templatetags.semantic_app_list import (
+    admin_apps,
+    get_semantic_app_list,
+)
 from semantic_admin.templatetags.semantic_filters import (
     semantic_error_list,
     semantic_help_text,
@@ -26,6 +33,54 @@ def app_list():
 
 
 class SemanticAppListTests(SimpleTestCase):
+    @override_settings(
+        SEMANTIC_APP_LIST=[
+            {"app_label": "demo_app", "models": [{"object_name": "Person"}]},
+            {"app_label": "gallery"},
+        ]
+    )
+    def test_regrouped_model_opens_its_visible_section(self):
+        pictures = reverse("admin:demo_app_picture_changelist")
+        picture = {"object_name": "Picture", "admin_url": pictures}
+        for url in (
+            pictures + "?page=2",
+            reverse("admin:demo_app_picture_add"),
+            reverse("admin:demo_app_picture_change", args=[1]),
+        ):
+            menu = [
+                {
+                    "app_label": "demo_app",
+                    "models": [{"object_name": "Person"}, picture],
+                },
+                {"app_label": "gallery", "models": [picture]},
+            ]
+            with (
+                self.subTest(url=url),
+                patch.object(admin.site, "get_app_list", return_value=menu),
+            ):
+                apps = admin_apps({"request": RequestFactory().get(url)})
+                self.assertEqual(
+                    [a["app_label"] for a in apps if a["is_active"]], ["gallery"]
+                )
+
+    @override_settings(SEMANTIC_APP_LIST=None)
+    def test_longest_visible_path_wins_on_whole_segments(self):
+        menu = [
+            {"app_label": "library", "models": [{"admin_url": "/library/"}]},
+            {"app_label": "books", "models": [{"admin_url": "/library/book/"}]},
+            {"app_label": "auth", "models": [{"admin_url": None}]},
+        ]
+        for path, expected in (
+            ("/library/book/1/history/", "books"),
+            ("/library/bookmarks/", "library"),
+            ("/unlisted/", "auth"),
+        ):
+            with self.subTest(path=path):
+                apps = get_semantic_app_list(menu, "auth", path)
+                self.assertEqual(
+                    [a["app_label"] for a in apps if a["is_active"]], [expected]
+                )
+
     @override_settings(SEMANTIC_APP_LIST=None)
     def test_marks_current_app_active_without_semantic_app_list(self):
         apps = get_semantic_app_list(app_list(), "library")
